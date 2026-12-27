@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cúig daily Irish quiz</title>
+<meta name="claude:search" content="A daily Irish quiz of five multiple-choice questions on places, history, the Irish language, sport and culture. Pick answers, see the score as coloured squares, copy the result and keep a streak. Earlier and later quizzes are in a menu, in a green and cream card layout.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* One column: masthead, day picker, one question card at a time, then results */
+:root{--bg:#f3f6f1;--card:#fff;--ink:#14261c;--muted:#56685d;--green:#136f43;--orange:#c4600c;--line:#d3ddd4;--display:'Fraunces',Georgia,serif;--body:'Figtree',system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1b14;--card:#17271d;--ink:#eef4ee;--muted:#a3b5a9;--green:#4cc489;--orange:#ee9444;--line:#2c4234;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1b14;--card:#17271d;--ink:#eef4ee;--muted:#a3b5a9;--green:#4cc489;--orange:#ee9444;--line:#2c4234;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--body)}
+main{max-width:560px;margin:0 auto;padding:24px 16px 48px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px}
+button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+h1{font:700 3rem/1 var(--display);margin:0;color:var(--green)}
+.sub{margin:6px 0 16px;color:var(--muted)}
+header{display:flex;justify-content:space-between;align-items:center}
+#menu{font-size:1.5rem;line-height:1;width:46px;height:46px}
+.days{display:grid;gap:6px}
+dialog{width:min(420px,calc(100% - 32px));max-height:85%;padding:0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.box{padding:16px}
+.mhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.mhead h2{margin:0}
+#close{width:40px;height:40px}
+.days button{padding:9px 12px;text-align:center}
+.days button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.status{display:flex;justify-content:space-between;gap:12px;font-size:.9rem;color:var(--muted);margin:12px 0}
+.dots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px}
+.dots span{height:8px;border-radius:4px;background:var(--line)}
+.dots .y{background:var(--green)}.dots .n{background:var(--orange)}
+</style>
+<header><h1>Cúig</h1><button type="button" id="menu" aria-label="Choose another day" aria-haspopup="dialog">☰</button></header>
+<p class="sub">Five Irish questions a day.</p>
+<dialog id="modal" aria-labelledby="mtitle"><div class="box"><div class="mhead"><h2 id="mtitle">Choose a day</h2><button type="button" id="close" aria-label="Close">✕</button></div><nav class="days" id="days"></nav></div></dialog>
+<div class="status"><span id="label"></span><span id="streak"></span></div>
+<div class="dots" id="dots"></div>
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.cat{color:var(--orange);font-weight:600;margin:0}
+h2{font:700 1.45rem/1.3 var(--display);margin:6px 0 16px;text-wrap:balance}
+.opts{display:grid;gap:8px}
+.opts button{text-align:left;padding:12px 14px}
+.opts button:disabled{cursor:default}
+.opts .y{border:2px solid var(--green);font-weight:600}
+.opts .n{border:2px solid var(--orange);text-decoration:line-through}
+.go{display:block;margin:14px auto 0;padding:11px 18px;background:var(--green);border-color:var(--green);color:var(--card);font-weight:600}
+.sq,.big,.score{text-align:center}
+.big{font:700 3rem/1.1 var(--display);margin:4px 0}
+.sq{font-size:1.8rem;letter-spacing:4px}
+.avgbox{margin:20px 0 6px;padding:14px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.avg{text-align:center;font-weight:600;margin:0 0 4px}
+.small{text-align:center;font-size:.85rem;color:var(--muted);margin:0}
+li{margin-bottom:14px}
+.q{display:block;color:var(--muted);font-size:.95rem}
+.ans{display:block;color:var(--green);font-weight:600;font-size:1.15rem}
+.actions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+.actions .go{margin:8px 0 0}
+.fact{margin-top:14px;padding:12px 14px;border-left:4px solid var(--green);background:var(--bg);border-radius:0 10px 10px 0}
+.fact p{margin:4px 0 0}
+#share{width:100%;box-sizing:border-box;margin-top:10px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+</style>
+<section class="card" id="card" aria-live="polite"></section>
+</main>
+<script>
+const CATS=["Where in Ireland?","Back in the Day","Cúpla Focal","Sporting Chance","Culture"];
+// Each question: [text, correct answer, wrong, wrong, wrong]
+const WEEK=[
+[["Which bird is linked with St Stephen's Day?", "The wren", "The robin", "The magpie", "The swan"],
+["Which county is known as the Banner County?", "Clare", "Kerry", "Mayo", "Offaly"],
+["In what year did the Act of Union take effect?", "1801", "1798", "1803", "1829"],
+["Which county won the first All-Ireland senior football title, for 1887?", "Limerick", "Kerry", "Dublin", "Louth"],
+["What is a “smugairle róin”?", "A jellyfish", "A seal pup", "Seaweed", "A starfish"]],
+[["In what year did euro notes and coins arrive?", "2002", "1999", "2001", "2004"],
+["What does the toast “Sláinte” mean?", "Health", "Luck", "Friendship", "Home"],
+["Which river flows through Kilkenny city?", "Nore", "Barrow", "Suir", "Slaney"],
+["Who wrote the long poem “The Great Hunger”?", "Patrick Kavanagh", "Austin Clarke", "Louis MacNeice", "Seamus Heaney"],
+["In 1987 Stephen Roche won the Tour de France, the World Championship and which other race?", "Giro d'Italia", "Vuelta a España", "Paris–Roubaix", "Liège–Bastogne–Liège"]],
+[["What is “uisce”?", "Water", "Fire", "Bread", "Milk"],
+["Which stadium is the headquarters of the GAA?", "Croke Park", "Aviva Stadium", "Semple Stadium", "Thomond Park"],
+["Which county shares the Slieve Bloom Mountains with Offaly?", "Laois", "Tipperary", "Westmeath", "Kildare"],
+["Which 1691 battle is often called the bloodiest fought on Irish soil?", "Aughrim", "The Boyne", "Kinsale", "Benburb"],
+["Which Wexford-born designer created the villa E-1027 in the south of France?", "Eileen Gray", "Sybil Connolly", "Mainie Jellett", "Evie Hone"]],
+[["On which fictional island is “Father Ted” set?", "Craggy Island", "Rugged Island", "Inishfree", "Summer Isle"],
+["In which county is the Giant's Causeway?", "Antrim", "Donegal", "Down", "Derry"],
+["Who was the first person to hold the title of Taoiseach?", "Éamon de Valera", "W. T. Cosgrave", "John A. Costello", "Arthur Griffith"],
+["Which month is “Meán Fómhair”?", "September", "August", "October", "November"],
+["Who captained Ireland to the 1948 rugby Grand Slam?", "Karl Mullen", "Jack Kyle", "Tom Clifford", "Bill McKay"]],
+[["Which is the largest county by area?", "Cork", "Galway", "Mayo", "Donegal"],
+["Who was Ireland's first woman President?", "Mary Robinson", "Mary McAleese", "Catherine Connolly", "Countess Markievicz"],
+["What is a “gráinneog”?", "A hedgehog", "A toad", "A badger", "A bat"],
+["Who won the 2005 Booker Prize for “The Sea”?", "John Banville", "Colm Tóibín", "Sebastian Barry", "Roddy Doyle"],
+["Who won independent Ireland's first Olympic gold medal in athletics?", "Pat O'Callaghan", "Bob Tisdall", "Ronnie Delany", "John Treacy"]],
+[["Where is the Book of Kells on display?", "Trinity College Dublin", "National Museum", "Kells town hall", "Dublin Castle"],
+["In which city did Katie Taylor win Olympic gold?", "London", "Beijing", "Rio", "Athens"],
+["What is a “ciaróg”?", "A beetle", "A spider", "A crow", "A moth"],
+["Who composed the music for “Riverdance”?", "Bill Whelan", "Shaun Davey", "Phil Coulter", "Mícheál Ó Súilleabháin"],
+["In which county is Lough Gur?", "Limerick", "Tipperary", "Clare", "Kerry"]],
+[["What does “Nollaig Shona” mean?", "Happy Christmas", "Happy New Year", "Happy birthday", "Safe home"],
+["Which Dublin-born author wrote “Dracula”?", "Bram Stoker", "Sheridan Le Fanu", "Jonathan Swift", "C. S. Lewis"],
+["In which county does the River Shannon rise?", "Cavan", "Leitrim", "Roscommon", "Longford"],
+["In what year did Ireland join the United Nations?", "1955", "1945", "1949", "1973"],
+["Who won Ireland's only gold medal at the 1992 Barcelona Olympics?", "Michael Carruth", "Wayne McCullough", "Michelle Smith", "Sonia O'Sullivan"]]
+];
+// One note per question, in WEEK order
+const FACTS=[
+"Folklore says a wren betrayed someone by making noise: St Stephen in hiding in one story, Irish soldiers creeping up on Viking or other invaders in another. As punishment, “Wren Boys” in straw costumes once hunted a wren on 26 December and paraded it on a holly bush, collecting money. Today the custom survives, notably in Dingle, without harming any birds.",
+"The nickname's origin is debated. One account links it to the county's long custom of carrying banners to political meetings. Another goes back to flags captured by Clare's Dragoons at the Battle of Ramillies in 1706.",
+"It abolished the Irish Parliament and created the United Kingdom of Great Britain and Ireland.",
+"Clubs represented their counties then. Limerick Commercials beat Young Irelands of Louth in the final.",
+"It translates, memorably, as “seal's snot”.",
+"The euro existed for electronic payments from 1999, but cash only arrived on 1 January 2002. One euro was fixed at about 79 Irish pence.",
+"The word is tied to “slán”, meaning healthy or safe. A common reply is “Sláinte agatsa”, health to you too.",
+"The Nore, Barrow and Suir are known as the Three Sisters, and they reach the sea together at Waterford Harbour.",
+"Published in 1942, it is not about the Famine. It portrays the lonely life of a small farmer, Patrick Maguire.",
+"Winning all three in one season is known as cycling's Triple Crown, a very rare feat.",
+"“Uisce beatha”, the water of life, is the Irish for whiskey, and the English word “whiskey” comes from it.",
+"It is named after Archbishop Thomas Croke, one of the GAA's first patrons. It holds over 80,000 people. A popular myth says its Hill 16 terrace was built from the rubble of the 1916 Rising, but it was finished in 1915.",
+"The River Barrow, one of Ireland's longest, rises in these hills.",
+"Thousands died in this Williamite victory in County Galway. The Jacobite commander, St Ruth, was killed by a cannonball. Many assume the Boyne ended the war, but the fighting went on, and Aughrim in 1691 was the decisive battle.",
+"Born near Enniscorthy, Gray is now seen as a pioneer of modern design. Her Dragon armchair sold for about €22 million in 2009.",
+"The famous parochial house seen in the show is a real farmhouse in County Clare.",
+"Its roughly 40,000 basalt columns formed as lava cooled around 60 million years ago. Legend prefers that the giant Fionn mac Cumhaill built it as a path to Scotland.",
+"The title arrived with the 1937 Constitution. Cosgrave had led the government earlier, as President of the Executive Council.",
+"It means “middle of autumn”. October is “Deireadh Fómhair”, the end of autumn.",
+"Ireland waited 61 years for another Grand Slam, which came in 2009.",
+"Cork covers about 7,500 square kilometres. It is also known as the Rebel County.",
+"President from 1990 to 1997, she went on to become the United Nations High Commissioner for Human Rights.",
+"The name is often linked to “gránna”, meaning ugly, which seems a little harsh.",
+"The Wexford-born author also writes crime fiction, some of it under the name Benjamin Black.",
+"He won the hammer in Amsterdam in 1928 and retained the title in Los Angeles in 1932.",
+"This manuscript of the four Gospels dates from around the year 800. It came to Trinity in the 17th century. Despite its name, it was probably not first written in Kells: it is thought to have been begun by monks on the Scottish island of Iona.",
+"London 2012 was the first Olympics to include women's boxing, and Taylor won the lightweight title.",
+"The proverb “Aithníonn ciaróg ciaróg eile” means one beetle recognises another, much like “it takes one to know one”.",
+"It began as a seven-minute interval act at the 1994 Eurovision. The show's album later won a Grammy.",
+"People have lived around this lake for some 6,000 years, and Ireland's largest stone circle is nearby.",
+"“Nollaig” traces back to the Latin word for a birthday, referring to the Nativity. December is “Mí na Nollag”.",
+"Born in Clontarf in 1847, Stoker managed London's Lyceum Theatre for the actor Henry Irving. Dracula appeared in 1897. The Count is often said to be based on Vlad the Impaler, but that is doubtful. Stoker took the name, yet his notes never mention Vlad the Impaler.",
+"Its traditional source is the Shannon Pot, a small pool on the slopes of Cuilcagh Mountain.",
+"Ireland applied in 1946, but a Soviet veto kept it out for nearly a decade.",
+"The Dublin southpaw won the welterweight boxing title. Wayne McCullough took silver at the same Games."
+];
+const ORDER=[[4, 0, 1, 3, 2], [1, 2, 0, 4, 3], [2, 3, 0, 1, 4], [4, 0, 1, 2, 3], [0, 1, 2, 4, 3], [1, 3, 2, 4, 0], [2, 4, 0, 1, 3]];
+const $=id=>document.getElementById(id);
+const START=Date.UTC(2026,11,26);
+const n=new Date();
+const todayNo=Math.floor((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-START)/864e5);
+const today=((todayNo%7)+7)%7;
+let store={done:{},streak:0,last:null,first:{}};
+try{store=Object.assign(store,JSON.parse(localStorage.getItem('cuig-live'))||{})}catch(e){}
+let day=today,picks=[],view=0;
+const num=d=>todayNo-today+d;
+const dateOf=d=>new Date(2026,11,26+num(d)).toLocaleDateString('en-IE',{weekday:'long',day:'numeric',month:'long'});
+$('menu').onclick=()=>$('modal').showModal();
+$('close').onclick=()=>$('modal').close();
+// a click on the dimmed backdrop lands on the dialog itself
+$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').close()};
+function save(){try{localStorage.setItem('cuig-live',JSON.stringify(store))}catch(e){}}
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function order(d,i){const a=[1,2,3,4];let s=(d*5+i+3)*7919;for(let k=3;k>0;k--){s=(s*48271)%2147483647;const j=s%(k+1);[a[k],a[j]]=[a[j],a[k]]}return a}
+function load(d){day=d;picks=(store.done[num(d)]||[]).slice();view=picks.length;draw()}
+function draw(){
+  const q=WEEK[day];
+  $('days').replaceChildren(...WEEK.map((_,i)=>{const b=el('button',dateOf(i)+(i===today?' · today':''));b.type='button';b.setAttribute('aria-pressed',i===day);b.onclick=()=>{$('modal').close();load(i)};return b}));
+  $('label').textContent=dateOf(day);
+  const live=store.last!==null&&todayNo-store.last<=1;
+  $('streak').textContent='Streak: '+(live?store.streak:0);
+  $('dots').replaceChildren(...q.map((x,i)=>el('span',null,i<picks.length?(picks[i]===x[1]?'y':'n'):'')));
+  const c=$('card');c.replaceChildren();
+  if(view>=5)return results(c,q);
+  const x=q[view],picked=picks[view];
+  c.append(el('p',CATS[ORDER[day][view]]+' · '+(view+1)+' of 5','cat'),el('h2',x[0]));
+  const box=el('div',null,'opts');
+  order(day,view).forEach(k=>{
+    const b=el('button',x[k]);b.type='button';
+    if(picked!==undefined){b.disabled=true;if(k===1){b.className='y';b.textContent='✓ '+x[k]}else if(x[k]===picked)b.className='n'}
+    b.onclick=()=>{picks[view]=x[k];if(picks.length===5)finish();draw()};
+    box.append(b)});
+  c.append(box);
+  if(picked!==undefined){
+    const note=el('div',null,'fact');note.append(el('strong','Did you know?'),el('p',FACTS[day*5+view]));c.append(note);const g=el('button',view<4?'Next question':'See my score','go');g.type='button';g.onclick=()=>{view++;draw()};c.append(g)}
+}
+function finish(){
+  store.done[num(day)]=picks.slice();
+  if(day===today&&store.last!==todayNo){store.streak=store.last===todayNo-1?store.streak+1:1;store.last=todayNo}
+  noteFirst(num(day));
+  save()
+}
+// [English, Irish] for scores 0 to 5
+const VERDICTS=[['Ah, no bother. Try tomorrow.','Á, ná bac. Bain triail as amárach.'],['A start!','Tús maith!'],['Getting there.','Tá tú ag teacht air.'],['Not bad at all.','Ní holc ar chor ar bith.'],['Grand job.','Obair bhreá.'],['Well done! A clean sweep.','Maith thú! Gach ceann ceart.']];
+function verdict(score){
+  const p=el('p',VERDICTS[score][0]+' · ','cat score'),ga=el('span',VERDICTS[score][1]);
+  ga.lang='ga';p.append(ga);return p
+}
+// Average score. Each browser's first score per quiz is saved once, with no name attached.
+const dbReady=window.claude&&window.claude.use?window.claude.use('db'):Promise.resolve(null);
+const isoOf=k=>new Date(Date.UTC(2026,11,26)+k*864e5).toISOString().slice(0,10);
+const scoreOf=(p,k)=>WEEK[((k%7)+7)%7].filter((x,i)=>p[i]===x[1]).length;
+function noteFirst(k){
+  if(!store.first[k]&&store.done[k]&&store.done[k].length===5)
+    store.first[k]={score:scoreOf(store.done[k],k),id:Math.random().toString(36).slice(2,12)+Date.now().toString(36),sent:false};
+}
+let sending=Promise.resolve();
+function sendScores(db){
+  sending=sending.catch(()=>{}).then(async()=>{
+    for(const k in store.first){
+      const f=store.first[k];if(f.sent)continue;
+      // the id is fixed, so a retry overwrites the same entry and never counts twice
+      await db.doc('days/'+isoOf(+k)+'/scores/'+f.id).set({score:f.score});
+      f.sent=true;save();
+    }
+  });
+  return sending;
+}
+async function showAverage(out,k){
+  const limit=new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),10000));
+  try{
+    const work=(async()=>{
+      const db=await dbReady;if(!db)return null;
+      try{await sendScores(db)}catch(e){}
+      return (await db.collection('days/'+isoOf(k)+'/scores').get()).docs.map(d=>Number(d.data().score)).filter(s=>s>=0&&s<=5);
+    })();
+    const s=await Promise.race([work,limit]);
+    if(!s)out.textContent='The average score is not available here.';
+    else if(!s.length)out.textContent='No scores saved for this quiz yet.';
+    else out.textContent='Average score: '+(s.reduce((a,b)=>a+b,0)/s.length).toFixed(1)+' / 5 from '+s.length+(s.length===1?' player':' players');
+  }catch(e){out.textContent='Could not load the average score.'}
+}
+function results(c,q){
+  const marks=q.map((x,i)=>picks[i]===x[1]);
+  const score=marks.filter(Boolean).length;
+  const squares=marks.map(m=>m?'🟩':'🟧').join('');
+  c.append(verdict(score),el('p',score+' / 5','big'),el('div',squares,'sq'));
+  const avg=el('p','Loading the average score…','avg');
+  const avgBox=el('div',null,'avgbox');
+  avgBox.append(avg,el('p','Your first score for each day is saved, without your name, to work out the average.','small'));
+  showAverage(avg,num(day));
+  const ul=el('ol');q.forEach(x=>{const li=el('li');li.append(el('span',x[0],'q'),el('span',x[1],'ans'));ul.append(li)});c.append(ul,avgBox);
+  const text='Cúig, '+dateOf(day)+': '+score+'/5 '+squares;
+  const b=el('button','Copy my result','go');b.type='button';
+  b.onclick=()=>{const fail=()=>{const t=el('input');t.id='share';t.readOnly=true;t.value=text;c.append(t);t.select();b.textContent='Select and copy the text below'};
+    try{navigator.clipboard.writeText(text).then(()=>b.textContent='Copied',fail)}catch(e){fail()}};
+  const r=el('button','Play again','go');r.type='button';
+  r.onclick=()=>{delete store.done[num(day)];save();load(day)};
+  const row=el('div',null,'actions');row.append(b,r);c.append(row)
+}
+// include quizzes finished before the average was added
+Object.keys(store.done).forEach(noteFirst);save();
+load(today);
+</script>
+</body>
+</html>
